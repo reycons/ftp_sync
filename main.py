@@ -43,7 +43,7 @@ def main() -> None:
         ctx = build_ctx_from_args(args, app_name=APP_NAME)
 
     except Exception as exc:  # noqa: BLE001 — logging not yet initialised
-        print(f"FATAL: failed to load config — {exc}", file=sys.stderr)
+        get_logger(__name__).error("FATAL: failed to load config — %s", exc)
         sys.exit(1)
 
     # Initialise logging — one log file per run, named with timestamp.
