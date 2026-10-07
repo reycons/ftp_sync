@@ -22,6 +22,7 @@ preparse_config_args()
 from rey_lib.config.cli import add_config_args, apply_env_overrides, build_ctx_from_args
 from rey_lib.ftp.sync_engine import run_sync
 from rey_lib.config.bootstrap import app_runtime
+from rey_lib.errors.error_utils import AppError, ConfigError
 from rey_lib.logs import get_logger
 
 from ftp_sync.error_utils import FtpSyncError
@@ -37,14 +38,16 @@ def main() -> None:
     apply_env_overrides(args.env_overrides)
 
     # Build ctx — loads all YAML files under config/, resolves paths.
+    # Before app_runtime there is no boundary to report a failure, but a
+    # failure is still an AppError -- normalised, never logged here (rule 79).
+    if not args.config_path:
+        raise ConfigError("--config-path is required.")
     try:
-        if not args.config_path:
-            raise SystemExit("--config-path is required.")
         ctx = build_ctx_from_args(args, app_name=APP_NAME)
-
-    except Exception as exc:  # noqa: BLE001 — logging not yet initialised
-        get_logger(__name__).error("FATAL: failed to load config — %s", exc)
-        sys.exit(1)
+    except AppError:
+        raise
+    except Exception as exc:  # noqa: BLE001 -- normalised, not reported (rule 79)
+        raise ConfigError("the ftp_sync context could not be built") from exc
 
     # Initialise logging — one log file per run, named with timestamp.
     # app_runtime is the process boundary: it composes the context and,
@@ -66,8 +69,8 @@ def main() -> None:
             _logger.info("Skipping %d non-FTP connection(s) with no ftp block.", skipped)
 
         if not connections:
-            _logger.error("No FTP connections defined in config — nothing to do.")
-            sys.exit(1)
+            # The operation cannot run: raised, reported once at the boundary.
+            raise ConfigError("no FTP connections defined in config")
 
         # FTP credentials are resolved by build_ctx via env.<name> references.
         # Validate and warn when required values are missing.
@@ -81,8 +84,10 @@ def main() -> None:
             try:
                 downloaded = run_sync(ctx, conn, resync=args.resync)
                 total += downloaded
-            except FtpSyncError as exc:
-                _logger.error("Sync failed for connection '%s': %s", conn.name, exc)
+            except FtpSyncError:
+                # Nothing raises FtpSyncError (backlog 718), so this consumes no
+                # failure today: no report until the per-connection contract
+                # is decided there (rule 79).
                 conn_failed += 1
 
         _logger.info(
