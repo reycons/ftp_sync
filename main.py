@@ -22,10 +22,14 @@ preparse_config_args()
 from rey_lib.config.cli import add_config_args, apply_env_overrides, build_ctx_from_args
 from rey_lib.ftp.sync_engine import run_sync
 from rey_lib.config.bootstrap import app_runtime
-from rey_lib.errors.error_utils import AppError, ConfigError
+from rey_lib.errors.error_utils import (
+    AppError,
+    ConfigError,
+    FtpConnectionError,
+    StateError,
+)
 from rey_lib.logs import get_logger
 
-from ftp_sync.error_utils import FtpSyncError
 
 # Project root is the directory containing this file.
 _PROJECT_ROOT = Path(__file__).parent
@@ -84,10 +88,13 @@ def main() -> None:
             try:
                 downloaded = run_sync(ctx, conn, resync=args.resync)
                 total += downloaded
-            except FtpSyncError:
-                # Nothing raises FtpSyncError (backlog 718), so this consumes no
-                # failure today: no report until the per-connection contract
-                # is decided there (rule 79).
+            except (FtpConnectionError, StateError, ConfigError) as exc:
+                # A whole connection failed. Connections are independent jobs,
+                # so this one is abandoned and the next still runs: the failure
+                # is consumed here and reported here, as its own AppError
+                # (rule 79, backlog 718). Per-file failures never reach this --
+                # run_sync retries or abandons them itself.
+                exc.report(f"syncing connection {conn.name}", source=__name__)
                 conn_failed += 1
 
         _logger.info(
@@ -95,7 +102,9 @@ def main() -> None:
             total, conn_failed,
         )
         # Exit non-zero if any connection failed entirely — individual file failures
-        # are queued for retry and do not affect the exit code here.
+        # are queued for retry and do not affect the exit code here. Inside
+        # app_runtime, so the run is recorded FAILED; each failed connection was
+        # already reported above, so no aggregate ERROR is written.
         sys.exit(0 if conn_failed == 0 else 1)
 
 
