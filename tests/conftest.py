@@ -13,7 +13,6 @@ import pytest
 def ctx() -> Namespace:
     """Minimal global context Namespace for tests."""
     return Namespace(
-        log_depth=0,
         log_file="logs/ftp_sync_test.log",
         sync=Namespace(chunk_size=10),
     )
@@ -44,7 +43,6 @@ def conn(tmp_path: Path) -> Namespace:
             name_pattern=None,
             max_age_days=None,
         ),
-        log_depth=0,
     )
 
 
