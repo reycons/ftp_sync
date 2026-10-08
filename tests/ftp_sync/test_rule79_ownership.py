@@ -108,13 +108,13 @@ def _launch(monkeypatch: Any, outcomes: dict[str, Any]) -> tuple[list[str], list
     monkeypatch.setattr(ftp_main, "build_ctx_from_args", lambda *_a, **_k: ctx)
     monkeypatch.setattr(bootstrap, "build_ctx_for_app", lambda *_a, **kw: kw.get("ctx", ctx))
     # What the real build_ctx_for_app leaves for the run log: the logging
-    # writer its configuration assembled (a database output, unconnected).
+    # writer its configuration assembled (a database output with no Control).
     from rey_lib.logs.app_logger import AppLogger
     from rey_lib.logs.log_record_builder import LogRecordBuilder
     from rey_lib.logs.log_writer import DatabaseLogWriter, LogWriter
 
     monkeypatch.setattr(AppLogger, "_writer",
-                        LogWriter("db", database=DatabaseLogWriter(connection=None)))
+                        LogWriter("db", database=DatabaseLogWriter(control=None)))
     monkeypatch.setattr(AppLogger, "_builder",
                         LogRecordBuilder(run_id=1, run_timestamp="20260822_000000"))
     monkeypatch.setattr(ftp_main, "_validate_connection_secrets", lambda *_a: None)
