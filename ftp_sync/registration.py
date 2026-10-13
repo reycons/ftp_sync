@@ -85,6 +85,12 @@ CLI: dict[str, Any] = {   'shared_parameters': [   {   'name': 'config-path',
                                                 'snapshot (JSON); mutually '
                                                 'exclusive with '
                                                 'config-path.'}],
+    'parameter_groups': [   {   'name': 'resync_group',
+                                'required': False,
+                                'mutually_exclusive': True,
+                                'description': 'Whether every remote file '
+                                               'is checked against state.',
+                                'members': ['resync', 'no-resync']}],
     'parameters': [   {   'name': 'resync',
                           'required': False,
                           'value_type': 'flag',
